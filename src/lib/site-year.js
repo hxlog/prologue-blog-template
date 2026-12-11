@@ -1,0 +1,26 @@
+import { yearInBeijing } from "./date";
+
+/**
+ * The site's current year, for the footer copyright.
+ *
+ * `new Date()` is synchronous IO: Cache Components refuses to prerender a
+ * component that calls it (`blocking-prerender-current-time`). The documented
+ * escape hatch is exactly this shape -- run the non-deterministic read inside
+ * a `'use cache'` function so the value is captured at a build/revalidation
+ * boundary and every reader within that window sees the same year.
+ *
+ * It cannot run at request time either: the footer is in the root layout, and
+ * making the layout request-bound would leave the App Shell with no footer on
+ * every route. The lifetime is the build profile the content caches use, so the
+ * year is refreshed only by a deploy; a footer copyright line does not need to
+ * be exact to the day.
+ */
+export async function getSiteYear() {
+  // "days" here is not a local decision: this value is read by the footer, which
+  // the root layout renders, and Next sets a route's revalidate to the SHORTEST
+  // window among every cache it contains. A one-day profile therefore pinned all
+  // 87 page routes to a daily re-render -- 2,600 full page renders a month for a
+  // footer that changes once a year. The custom "build" profile matches the
+  // content cache and only refreshes on the next deploy.
+  return yearInBeijing();
+}

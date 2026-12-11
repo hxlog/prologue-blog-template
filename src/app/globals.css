@@ -1,0 +1,2762 @@
+@import "tailwindcss";
+
+@plugin "@tailwindcss/typography";
+
+/* ---------------------------------------------------------------------------
+ * Design tokens
+ *
+ * Brand palette: three source colors only.
+ *   lavender #b5b5e5  — primary accent
+ *   pink     #e6c9d9  — secondary / emphasis
+ *   stone    #a8a29e  — neutral family
+ *
+ * v2 "cool paper" derivation, revised to v3 "ice lavender". The first pass
+ * read as warm cream + purple, which made the writing feel academic; v3 takes
+ * the accent one more step towards light. The current #5a5fb8 passes WCAG AA
+ * background, 4.40:1 on a white card). That is below WCAG AA for small text and
+ * is a deliberate, approved trade — the accent is used for links, eyebrows and
+ * the active nav pill, and the brief asked for a visibly lighter, cooler
+ * lavender. Fills that carry text still use --accent-strong, which keeps white
+ * type above 4.5:1.
+ *
+ * Pastels moved up with it (#c9cdf5 / #f7d4e6), and the gradients gained a sky
+ * mid-stop so a brand gradient is no longer a two-colour ramp.
+ *
+ * A fourth hue, sky #b4e0ec, exists ONLY inside gradients, the card hover and
+ * the chip rim. It never carries text or a control, so it cannot fail contrast.
+ *
+ * The card hover and the chip rim read their colours from --glow-*
+ * so dark mode can dim them without touching any gradient definition: the same
+ * 42 % pale-lavender alpha that looks like a soft light on white composites to
+ * #5f637c (L 0.128) on #1c1f28, which was the "hover too bright" report. Dark
+ * mode therefore runs the same three hues at a fraction of the alpha.
+ * ------------------------------------------------------------------------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-pastel: var(--accent-pastel);
+  --color-sky: var(--sky);
+  --color-on-accent: var(--on-accent);
+  --color-secondary: var(--secondary);
+  --color-secondary-strong: var(--secondary-strong);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-secondary-pastel: var(--secondary-pastel);
+
+  /* Raw brand colors — the only place hex lives in the app layer. */
+  --color-brand-lavender: #b5b5e5;
+  --color-brand-pink: #e6c9d9;
+  --color-brand-stone: #a8a29e;
+
+  /* System fonts only — the site makes ZERO font requests.
+     Two rounds of measurement got us here. First the two Noto SC families were
+     removed: a Chinese article pulled 33 woff2 slices (1.9 MB) and every
+     slice that arrived repainted the text, which is what produced the 13 s LCP.
+     Then the last latin mono went too: next/font's `display: "swap"` painted
+     code blocks in the fallback first and swapped them a moment later, which is
+     a fresh LCP candidate on every code-heavy article, for 40 KB of woff2.
+     One family now carries the whole site (body sets --font-sans); monospace is
+     the platform's own face and costs nothing. Do not add a webfont back
+     without re-measuring LCP — the swap repaint is the mechanism. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  /* Type scale — one ladder for the whole site. */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.57;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.67;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.5;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.35;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 1.25;
+  --text-display: clamp(2.25rem, 1.55rem + 1.9vw, 3rem);
+  --text-display--line-height: 1.12;
+
+  /* Radii — four steps, nothing arbitrary. */
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-panel: 1rem;
+  --radius-pill: 9999px;
+
+  /* Layout */
+  --container-page: 80rem;
+  --container-archive: 72rem;
+  --container-read: 48rem;
+
+  /* Flat by default: a hairline is the elevation, nothing is lifted until the
+     pointer arrives. An inset ring is used instead of a border so hovering
+     cannot change the box size. */
+  --shadow-card: inset 0 0 0 1px var(--border);
+  --shadow-card-hover: inset 0 0 0 1px var(--border-strong),
+    0 10px 24px -16px var(--shadow-tint);
+  --shadow-pop: 0 18px 44px -14px var(--shadow-tint);
+
+  /* Motion — three durations cover every interaction on the site. */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --duration-enter: 260ms;
+  --duration-instant: 100ms;
+  --duration-slow: 480ms;
+}
+
+:root {
+  --background: #f7f8fc;
+  --foreground: #2f3446;
+  --surface: #ffffff;
+  --surface-2: #f1f3fa;
+  --surface-3: #e5e8f3;
+  --muted: #5d6579;
+  --faint: #646c7e;
+  --border: rgba(47, 52, 70, 0.08);
+  --border-strong: rgba(47, 52, 70, 0.16);
+  --shadow-tint: rgba(47, 52, 70, 0.1);
+  --accent: #5a5fb8;
+  --accent-strong: #5c61c0;
+  --accent-soft: rgba(201, 205, 245, 0.2);
+  --accent-pastel: #c9cdf5;
+  --on-accent: #ffffff;
+  --secondary: #b85680;
+  --secondary-strong: #ab4a71;
+  --secondary-soft: rgba(247, 212, 230, 0.22);
+  --secondary-pastel: #f7d4e6;
+  --sky: #b4e0ec;
+  --sky-soft: #e6f4fb;
+  --glow-sky: 84 208 238;
+  --glow-lav: 170 160 252;
+  --glow-pink: 252 156 200;
+  --glow-ring-a: 0.6;
+  --glow-hairline-a: 0.16;
+  --glow-glow-a: 0.24;
+  --glow-glow-2-a: 0.12;
+  --glow-shadow: 0 18px 38px -20px rgb(170 160 252 / 0.4),
+    0 2px 12px -6px rgb(84 208 238 / 0.25),
+    inset 0 0 0 1px rgb(170 160 252 / 0.16);
+  --chip-wash-a: 0.06;
+  --chip-ring-a: 0.9;
+  --chip-hairline-a: 0.12;
+  --card-lift: 3%;
+  --gradient-brand: linear-gradient(120deg, #c9cdf5, #e6f4fb 46%, #f7d4e6);
+  --gradient-brand-text: linear-gradient(120deg, var(--accent-strong), var(--secondary-strong));
+  --nav-height: 3.5rem;
+  --skeleton-tone: color-mix(in oklab, var(--foreground) 10%, var(--surface));
+  --skeleton-highlight: color-mix(in oklab, var(--foreground) 4%, var(--surface));
+  --loading-sweep: 1.6s;
+  --loading-delay: 140ms;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #14161d;
+  --foreground: #eef0f7;
+  --surface: #1c1f28;
+  --surface-2: #242832;
+  --surface-3: #2f3441;
+  --muted: #b3b8c6;
+  --faint: #979db0;
+  --border: rgba(238, 240, 247, 0.09);
+  --border-strong: rgba(238, 240, 247, 0.14);
+  --shadow-tint: rgba(0, 0, 0, 0.5);
+  --accent: #ccd0f8;
+  --accent-strong: #dbdefb;
+  --accent-soft: rgba(204, 208, 248, 0.18);
+  --accent-pastel: #c9cdf5;
+  --on-accent: #1b1d26;
+  --secondary: #f4cede;
+  --secondary-strong: #fae4ef;
+  --secondary-soft: rgba(244, 206, 222, 0.16);
+  --secondary-pastel: #f7d4e6;
+  --sky: #b4e0ec;
+  --sky-soft: #e6f4fb;
+  --glow-sky: 52 210 225;
+  --glow-lav: 140 138 245;
+  --glow-pink: 240 118 168;
+  --glow-ring-a: 0.35;
+  --glow-hairline-a: 0.08;
+  --glow-glow-a: 0.07;
+  --glow-glow-2-a: 0.033;
+  --glow-shadow: 0 18px 38px -20px rgb(140 138 245 / 0.32),
+    0 2px 12px -6px rgb(52 210 225 / 0.22),
+    inset 0 0 0 1px rgb(140 138 245 / 0.08);
+  --chip-wash-a: 0.055;
+  --chip-ring-a: 0.58;
+  --chip-hairline-a: 0.14;
+  --card-lift: 2%;
+  --gradient-brand: linear-gradient(120deg, #c9cdf5, #e6f4fb 46%, #f7d4e6);
+  --gradient-brand-text: linear-gradient(120deg, #ccd0f8, #f4cede);
+  --skeleton-tone: color-mix(in oklab, var(--foreground) 9%, var(--surface));
+  --skeleton-highlight: color-mix(in oklab, var(--foreground) 18%, var(--surface));
+  color-scheme: dark;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--border);
+  }
+
+  html {
+    word-break: break-word;
+    scroll-padding-top: calc(var(--nav-height) + 1rem);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+  }
+
+  /* One focus language for every interactive element on the site. */
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Subtle themed scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-3) transparent;
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --nav-height: 4rem;
+  }
+}
+
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: calc(var(--nav-height) + 1rem);
+}
+
+/* Utility for any element that is scrolled to by anchor (microblog entries,
+   tag sections): var(--nav-height) is a bare length here, not a Tailwind
+   theme value, so the sticky header never covers the target. */
+.scroll-offset {
+  scroll-margin-top: calc(var(--nav-height) + 1.5rem);
+}
+
+/* ---------------------------------------------------------------------------
+ * Registered pointer coordinates.
+ *
+ * spotlight.js writes the pointer position as --spot-x / --spot-y percentages
+ * (the glow's centre) plus, unregistered, --spot-ang (the rim's rotation).
+ *
+ * The percentages ARE registered: without @property a custom property is an
+ * unparsed token stream and changes snap, so the glow would teleport between
+ * pointer positions. The transition is declared on the pseudo-element that
+ * consumes them (.card-spotlight::after), because a transition on the card
+ * would animate its own unused computed value while the pseudo jumped.
+ *
+ * --spot-ang is deliberately NOT registered: a conic gradient is 360deg-periodic,
+ * so easing an angle across the +/-180deg wrap would spin the rim a whole turn in
+ * 140ms. An instant angle change is invisible for the same reason.
+ *
+ * They MUST inherit: the card gets the inline style, its pseudo-elements read
+ * the computed values. With no script the card keeps the initial values, and
+ * :hover still fades the decoration in -- a centred glow and a static tri-colour
+ * rim -- instead of disappearing.
+ * ------------------------------------------------------------------------- */
+@property --spot-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --spot-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+/* The chip rim's rotation has to be a registered <angle> for @keyframes to
+   animate it -- an unregistered custom property would jump from 90deg to 450deg
+   in one frame. It is not inherited: only the pill's own ::before reads it. */
+@property --chip-ang {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 90deg;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * Layout primitives
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .shell {
+    width: 100%;
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  /* Sidebar columns pinned below the sticky header. The `top` offset has to
+     clear --nav-height, and a bare `var(--nav-height)` inside a Tailwind
+     arbitrary value is not something Tailwind can type-check — the arithmetic
+     lives here instead, where CSS evaluates it. */
+  .sticky-below-nav {
+    position: sticky;
+    top: calc(var(--nav-height) + 1rem);
+  }
+
+  /* The post outline, pinned under the header while the author card above it
+     scrolls away. Long outlines (a 20-heading article overflows a viewport)
+     scroll inside the panel instead of dragging the page: a sticky box taller
+     than the viewport can never reveal its own bottom. */
+  .toc-panel {
+    max-height: calc(100dvh - var(--nav-height) - 2.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  /* Mermaid renders client-side into an inline SVG. Mermaid 12's default "neo"
+     look paints a drop-shadow halo and a gradient stroke on every node and
+     cluster: a second elevation sitting under the site's flat hairline surfaces,
+     which reads as duplicated shadowing against GitHub's flat render. The
+     component opts into the classic look; these rules keep that reset
+     version-proof and pull the SVG onto the site's type stack (the library
+     otherwise types diagrams in Trebuchet MS). */
+  .mermaid svg [data-look="neo"],
+  .mermaid svg [data-look="neo"] * {
+    filter: none !important;
+  }
+  .mermaid svg text,
+  .mermaid svg .label,
+  .mermaid svg .nodeLabel,
+  .mermaid svg .edgeLabel {
+    font-family: var(--font-sans) !important;
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 100;
+    transform: translateY(-200%);
+    border-radius: var(--radius-control);
+    background-color: var(--surface);
+    padding: 0.5rem 0.875rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--accent);
+    box-shadow: var(--shadow-pop);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  /* -------------------------------------------------------------------------
+   * Controls
+   * ----------------------------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding-inline: 1rem;
+    border-radius: var(--radius-control);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    transition-property: color, background-color, border-color, box-shadow,
+      transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out-expo);
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  /* The fill is a gradient of the two STRONG inks (5.1:1 and 5.2:1 with white),
+     so a label clears AA at both ends of it. A brand-pastel fill cannot carry
+     white text, which is why the primary button is the one control that does
+     not use --gradient-brand. Hover slides the gradient instead of lightening
+     it: the lighter inks only reach 4.4:1 with white. */
+  .btn-primary {
+    background-image: linear-gradient(
+      115deg,
+      var(--accent-strong),
+      var(--secondary-strong)
+    );
+    background-size: 160% 100%;
+    background-position: 0% 50%;
+    color: var(--on-accent);
+    box-shadow: var(--shadow-card);
+    transition:
+      background-position var(--duration-base) var(--ease-out-expo),
+      box-shadow var(--duration-base) var(--ease-out-expo),
+      transform var(--duration-fast) var(--ease-out-expo);
+  }
+  .btn-primary:hover {
+    background-position: 100% 50%;
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-1px);
+  }
+
+  .btn-ghost {
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--muted);
+  }
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-1px);
+  }
+  .btn-ghost:active {
+    transform: scale(0.98);
+  }
+
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.25rem;
+    width: 2.25rem;
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    transition-property: color, background-color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out-expo);
+  }
+  .btn-icon:hover {
+    background-color: var(--surface-2);
+    color: var(--accent);
+  }
+  .btn-icon:active {
+    transform: scale(0.94);
+  }
+
+  /* Floating scroll actions. Positioned here; the scroll-driven reveal itself
+     lives with the other motion rules at the end of the layer chain, because a
+     registered/timeline animation is easier to audit in one place. */
+  .scroll-actions {
+    position: fixed;
+    right: 2rem;
+    bottom: 2rem;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .input {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    padding: 0.625rem 1rem;
+    font-size: var(--text-sm);
+    color: var(--foreground);
+    transition: border-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease;
+  }
+  .input::placeholder {
+    color: var(--faint);
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  /* Pill, not a rounded square: the nav is the one place on the site where a
+     shape repeats four times in a row, and a pill reads as a row of chips
+     rather than a toolbar. */
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-pill);
+    padding: 0.4375rem 0.8125rem;
+    font-size: var(--text-sm);
+    color: var(--muted);
+    transition: color var(--duration-fast) ease,
+      background-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-item:hover {
+      background-color: color-mix(in srgb, var(--accent-pastel) 12%, transparent);
+      color: var(--accent);
+    }
+  }
+  /* Active state comes from `data-active="true"`, which every nav renders
+     explicitly. `aria-selected` is the same state exposed by Headless UI's
+     <Tab>, so one rule covers both the header links and the homepage tab row
+     without a render prop. */
+  .nav-item[data-active="true"],
+  .nav-item[aria-selected="true"],
+  .nav-item[aria-current="page"] {
+    /* Three-stop tint rather than a flat fill: the active pill is the same
+       gradient language as the cards and chips. */
+    background-image: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--accent-pastel) 26%, transparent),
+      color-mix(in srgb, var(--sky) 22%, transparent) 52%,
+      color-mix(in srgb, var(--secondary-pastel) 24%, transparent)
+    );
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  /* -------------------------------------------------------------------------
+   * Surfaces
+   * ----------------------------------------------------------------------- */
+  /* Card: flat surface, hairline ring, no shadow at rest. Hover is ONE
+     decorative system in two pseudo-elements: a 1px conic rim whose three
+     colour sectors rotate with the pointer, and a soft pointer-tracked glow
+     (lavender core, sky halo). The second outline is an inset hairline drawn in
+     the hover box-shadow, so the "double outline" is one rim + one inner line.
+
+     This replaced a full-surface tri-hue wash. The wash tinted the whole card
+     and read as a single lavender smudge; edges plus a soft light keep the card
+     white, keep every hue identifiable, and never put colour under the text.
+     The surface itself only drifts --card-lift and rises 2px. */
+  .card {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    transition:
+      background-color var(--duration-base) var(--ease-out-expo),
+      box-shadow var(--duration-base) var(--ease-out-expo),
+      transform var(--duration-base) var(--ease-out-expo);
+  }
+  /* The two decorative layers. z-index: -1 under the card's own `isolation`
+     paints them above the surface colour and below every in-flow child, so the
+     title and excerpt are never tinted. ::after (the glow) paints after ::before
+     (the rim), which keeps the 1px edge crisp. */
+  .card-spotlight::before,
+  .card-spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out-expo);
+  }
+  /* The rim: a conic gradient shown only as its 1px border, by masking the
+     content box and the full box and excluding the first from the second. The
+     angle comes from the pointer (--spot-ang + 90deg puts the first sector
+     boundary at the pointer), so the three colours rotate around the card as the
+     cursor moves. 33% sectors with 6% blends: on a 1px rim a wider blend just
+     looks like a soft edge, and a narrower one aliases. */
+  .card-spotlight::before {
+    padding: 1px;
+    background: conic-gradient(
+      from calc(var(--spot-ang, 0deg) + 90deg),
+      rgb(var(--glow-sky) / var(--glow-ring-a)) 0 30%,
+      rgb(var(--glow-lav) / var(--glow-ring-a)) 36% 63%,
+      rgb(var(--glow-pink) / var(--glow-ring-a)) 69% 96%,
+      rgb(var(--glow-sky) / var(--glow-ring-a)) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  /* The glow: two concentric radials centred on the pointer -- a lavender core
+     and a wider sky halo. The @property registrations above make the centre ease
+     to the pointer instead of jumping, and both radii are large enough that the
+     centre of the card is always in soft light, small enough that the corners
+     keep the unwrapped surface. */
+  .card-spotlight::after {
+    background:
+      radial-gradient(
+        240px 190px at var(--spot-x, 50%) var(--spot-y, 50%),
+        rgb(var(--glow-lav) / var(--glow-glow-a)),
+        transparent 66%
+      ),
+      radial-gradient(
+        320px 260px at var(--spot-x, 50%) var(--spot-y, 50%),
+        rgb(var(--glow-sky) / var(--glow-glow-2-a)),
+        transparent 78%
+      );
+    transition:
+      opacity var(--duration-base) var(--ease-out-expo),
+      --spot-x 140ms linear,
+      --spot-y 140ms linear;
+  }
+
+  /* Older engines without mask-composite would paint the rim as a full-card
+     gradient. The glow still carries the colour there, so the rim simply stays
+     off instead of tinting the text. */
+  @supports not (
+      (mask-composite: exclude) or (-webkit-mask-composite: xor)
+    ) {
+    .card-interactive:hover::before {
+      opacity: 0;
+    }
+  }
+
+  /* Brand ring for a fixed-size round image (author avatar, friend avatars).
+     The previous markup wrote bg-[var(--gradient-brand)], which compiles to
+     background-color: <gradient> -- an invalid value, so the ring silently
+     never painted. background-image + padding is the same 2px ring, but it
+     actually renders. */
+  .ring-gradient {
+    border-radius: var(--radius-pill);
+    padding: 2px;
+    background-image: var(--gradient-brand);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .card-interactive:hover {
+      transform: translateY(-2px);
+      background-color: color-mix(
+        in srgb,
+        var(--accent-pastel) var(--card-lift),
+        var(--surface)
+      );
+      /* Colour inset first so it paints over the neutral hairline that
+         --shadow-card-hover already draws. */
+      box-shadow: var(--glow-shadow), var(--shadow-card-hover);
+    }
+    .card-interactive:hover::before,
+    .card-interactive:hover::after {
+      opacity: 1;
+    }
+  }
+  .card-interactive:hover .card-title {
+    color: var(--accent);
+  }
+  .card-interactive:active {
+    transform: translateY(0) scale(0.998);
+  }
+
+  /* M2: touch devices get a permanent, quiet version of the rim + glow instead
+     of a hover state they can never trigger. This is a static decoration -- no
+     animation, so it needs no reduced-motion branch -- and it only affects
+     coarse pointers; the mouse hover rules above are untouched. */
+  @media (hover: none), (pointer: coarse) {
+    .card-spotlight::before {
+      opacity: 0.55;
+    }
+    .card-spotlight::after {
+      opacity: 0.18;
+    }
+  }
+
+
+  /* -------------------------------------------------------------------------
+   * Pointer-tracked cards.
+   *
+   * .card-spotlight clips the decorative layers to the card and inherits the
+   * pointer values; spotlight.js writes --spot-x / --spot-y (registered as
+   * <percentage>, so the glow eases to the pointer) plus --spot-ang for the rim.
+   * Without the script the decoration still fades in on hover, at the card
+   * centre and at the default rim angle.
+   *
+   * The layers paint at z-index: -1 and that is NOT "behind the card".
+   * `isolation` creates a stacking context on the card, so the negative layer
+   * paints after the card's own background but before every in-flow child --
+   * i.e. above the surface, below the text. It must not be z-index: 0: a
+   * positioned layer with z-index 0 paints above non-positioned in-flow
+   * content and would tint the title under the rim.
+   * Do not instead lift the children with `> * { position: relative }`: the
+   * card title's `after:absolute after:inset-0` stretched link resolves
+   * against the nearest *positioned* ancestor, so making the <h3> positioned
+   * would shrink the click target from the whole card to the title.
+   * ----------------------------------------------------------------------- */
+
+  .card-spotlight {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+
+  /* -------------------------------------------------------------------------
+   * Microblog timeline (S3: year sections + one spine per year + cards).
+   *
+   * The year is a marker before the group, never inside a card. Each year has
+   * its own spine and node set; a 28px gap separates one year's line from the
+   * next. On the full feed the year label sticks below the navbar until its
+   * section scrolls past; the compact home sidebar keeps it static so it cannot
+   * fight the sidebar's own sticky container. Cards use the article-card hover
+   * decoration, but the only clickable target remains an image (lightbox);
+   * text and empty card space stay inert. The date is month/day only and nowrap
+   * ("Oct. 4", no leading zero); the year is carried by the section.
+   * ----------------------------------------------------------------------- */
+  .microblog-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+  .microblog-year {
+    display: grid;
+    grid-template-columns: 4.125rem minmax(0, 1fr);
+  }
+  .microblog-year-label {
+    align-self: start;
+    padding-top: 0.6875rem;
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .microblog-feed:not(.microblog-feed--compact) .microblog-year-label {
+    position: sticky;
+    top: calc(var(--nav-height) + 1rem);
+    z-index: 2;
+  }
+  .microblog-year-label::after {
+    content: "";
+    display: block;
+    width: 1.375rem;
+    height: 1px;
+    margin-top: 0.5625rem;
+    border-radius: 1px;
+    background: var(--gradient-brand);
+  }
+  .microblog-entries {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .microblog-entries::before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 24px;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(
+      to bottom,
+      var(--border-strong) 0%,
+      var(--border-strong) 78%,
+      transparent 100%
+    );
+  }
+  .microblog-entry {
+    position: relative;
+    padding-left: 30px;
+  }
+  .microblog-entry + .microblog-entry {
+    margin-top: 0.75rem;
+  }
+  .microblog-entry::before {
+    content: "";
+    position: absolute;
+    left: 8.5px;
+    top: 20px;
+    width: 9px;
+    height: 9px;
+    border-radius: var(--radius-pill);
+    background: var(--background);
+    box-shadow:
+      0 0 0 1px var(--accent),
+      0 0 0 5px var(--background);
+  }
+  .microblog-card {
+    padding: 1.125rem 1.25rem 1.25rem;
+  }
+  .microblog-top {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 0.5625rem;
+  }
+  .microblog-date {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--foreground);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .microblog-rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+  .microblog-body {
+    min-width: 0;
+  }
+  .microblog-paragraphs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .microblog-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-base);
+    line-height: 1.8;
+    color: var(--foreground);
+  }
+  .microblog-text:last-child {
+    margin-bottom: 0;
+  }
+  .microblog-media {
+    display: grid;
+    gap: 0.625rem;
+    margin-top: 0.9375rem;
+  }
+  .microblog-media--1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .microblog-media--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .microblog-media--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .microblog-media-item {
+    position: relative;
+    display: block;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    aspect-ratio: 1;
+    border: 3px solid var(--surface);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 2px 7px -2px var(--shadow-tint);
+  }
+  .microblog-media--1 .microblog-media-item {
+    aspect-ratio: 16 / 10;
+  }
+  .microblog-media-item img {
+    border-radius: 9px;
+    object-fit: cover;
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+    cursor: zoom-in;
+  }
+  .microblog-media-item img:hover {
+    transform: scale(1.03);
+  }
+  .microblog-feed--compact {
+    gap: 1.125rem;
+  }
+  .microblog-feed--compact .microblog-year {
+    grid-template-columns: 2.375rem minmax(0, 1fr);
+  }
+  .microblog-feed--compact .microblog-year-label {
+    padding-top: 0.6875rem;
+    font-size: 0.6875rem;
+  }
+  .microblog-feed--compact .microblog-year-label::after {
+    width: 1rem;
+    margin-top: 0.375rem;
+  }
+  .microblog-feed--compact .microblog-entries::before {
+    left: 6px;
+    top: 17px;
+  }
+  .microblog-feed--compact .microblog-entry {
+    padding-left: 20px;
+  }
+  .microblog-feed--compact .microblog-entry + .microblog-entry {
+    margin-top: 0.625rem;
+  }
+  .microblog-feed--compact .microblog-entry::before {
+    left: 3px;
+    top: 14px;
+    width: 6px;
+    height: 6px;
+    box-shadow:
+      0 0 0 1px var(--accent),
+      0 0 0 3px var(--background);
+  }
+  .microblog-feed--compact .microblog-card {
+    padding: 0.8125rem 0.875rem 0.875rem;
+  }
+  .microblog-feed--compact .microblog-top {
+    margin-bottom: 0.4375rem;
+  }
+  .microblog-feed--compact .microblog-date {
+    font-size: 0.75rem;
+  }
+  .microblog-feed--compact .microblog-text--compact {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+    font-size: 0.84375rem;
+    line-height: 1.7;
+  }
+  .microblog-feed--compact .microblog-media {
+    gap: 0.375rem;
+    margin-top: 0.625rem;
+  }
+  .microblog-feed--compact .microblog-media-item {
+    border-width: 2px;
+    border-radius: 9px;
+  }
+  .microblog-feed--compact .microblog-media-item img {
+    border-radius: 7px;
+  }
+  @media (max-width: 640px) {
+    .microblog-feed:not(.microblog-feed--compact) .microblog-year {
+      grid-template-columns: 3.125rem minmax(0, 1fr);
+    }
+    .microblog-feed:not(.microblog-feed--compact) .microblog-year-label {
+      padding-top: 0.6875rem;
+      font-size: 1.125rem;
+    }
+    .microblog-feed:not(.microblog-feed--compact) .microblog-year-label::after {
+      width: 1.125rem;
+      margin-top: 0.4375rem;
+    }
+    .microblog-feed:not(.microblog-feed--compact) .microblog-card {
+      padding: 1rem 1rem 1.125rem;
+    }
+    .microblog-feed:not(.microblog-feed--compact) .microblog-text {
+      font-size: 0.9375rem;
+      line-height: 1.7;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .microblog-media-item img {
+      transition: none;
+    }
+  }
+
+  /* Tag pill — "stardust". A 24px pill is too small for the card's full rim +
+     glow pair, so it borrows the rim language in a cheaper form: at rest a 6%
+     three-hue wash plus a 1px lavender hairline; on hover a 1px conic rim spins
+     around the pill (5.5s) while two 1px stars twinkle inside it, and the label
+     steps up to --accent-strong. The old 20-24% wash filled the whole pill with
+     three hues it could not separate across ~48px, which read as a dirty block.
+     The rim is the same mask-composite trick as the card rim (see the long note
+     there) and needs the standard and -webkit properties in pairs, or one engine
+     loses the ring. The stars paint at z-index -1 under isolation, so they sit
+     above the wash but never over the glyphs. */
+  .chip {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    height: 1.5rem;
+    padding: 0 0.5625rem;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-caption);
+    line-height: 1.5rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    background-image: linear-gradient(
+      140deg,
+      rgb(var(--glow-lav) / calc(var(--chip-wash-a) * 1.1)),
+      rgb(var(--glow-sky) / calc(var(--chip-wash-a) * 0.8)) 55%,
+      rgb(var(--glow-pink) / calc(var(--chip-wash-a) * 1.1))
+    );
+    box-shadow: inset 0 0 0 1px rgb(var(--glow-lav) / var(--chip-hairline-a));
+    transition:
+      color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out-expo);
+  }
+  .chip::before,
+  .chip::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out-expo);
+  }
+  .chip::before {
+    padding: 1px;
+    background: conic-gradient(
+      from var(--chip-ang, 90deg),
+      rgb(var(--glow-sky) / var(--chip-ring-a)) 0 30%,
+      rgb(var(--glow-lav) / var(--chip-ring-a)) 36% 63%,
+      rgb(var(--glow-pink) / var(--chip-ring-a)) 69% 96%,
+      rgb(var(--glow-sky) / var(--chip-ring-a)) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .chip::after {
+    background:
+      radial-gradient(circle at 24% 30%, rgb(var(--glow-pink) / 0.95) 0 1.5px, transparent 2.4px),
+      radial-gradient(circle at 76% 70%, rgb(var(--glow-sky) / 0.95) 0 1.3px, transparent 2.2px);
+  }
+  @keyframes chip-spin {
+    from {
+      --chip-ang: 90deg;
+    }
+    to {
+      --chip-ang: 450deg;
+    }
+  }
+  @keyframes chip-twinkle {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.chip:hover,
+    button.chip:hover {
+      color: var(--accent-strong);
+      box-shadow: inset 0 0 0 1px rgb(var(--glow-lav) / calc(var(--chip-hairline-a) * 1.7));
+      transform: translateY(-1px);
+    }
+    a.chip:hover::before,
+    button.chip:hover::before {
+      opacity: 1;
+      animation: chip-spin 5.5s linear infinite;
+    }
+    a.chip:hover::after,
+    button.chip:hover::after {
+      opacity: 1;
+      animation: chip-twinkle 1.7s ease-in-out infinite;
+    }
+  }
+  /* Older engines without mask-composite would paint the rim as a filled pill.
+     The label and the hairline still carry the hover there. */
+  @supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+    a.chip:hover::before,
+    button.chip:hover::before {
+      opacity: 0;
+    }
+  }
+  .chip-more {
+    display: inline-flex;
+    align-items: center;
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-caption);
+    line-height: 1.5rem;
+    font-weight: 500;
+    color: var(--faint);
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+    cursor: pointer;
+    transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+  }
+  .chip-more:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Eyebrow: a short gradient rule plus a label. No uppercase and no wide
+     tracking -- the labels are Chinese, where both only make the text harder
+     to read, and a tracked all-caps label above every heading is the single
+     most templated-looking device on the web right now. */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--accent);
+  }
+  .eyebrow::before {
+    content: "";
+    width: 1.5rem;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--gradient-brand);
+  }
+
+  /* Sidebar section label: gradient bar + text */
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .section-label::before {
+    content: "";
+    width: 0.25rem;
+    height: 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--gradient-brand);
+  }
+
+  /* Inline text link */
+  .link {
+    color: var(--accent);
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    text-underline-offset: 3px;
+    transition: color var(--duration-fast) ease,
+      text-decoration-color var(--duration-fast) ease;
+  }
+  .link:hover {
+    color: var(--accent-strong);
+    text-decoration-color: var(--accent-strong);
+  }
+
+  /* Brand gradient text — uses the AA-safe text gradient, not the fill one */
+  .text-gradient {
+    background: var(--gradient-brand-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Glass header */
+  .glass-header {
+    background-color: color-mix(in srgb, var(--background) 76%, transparent);
+    backdrop-filter: blur(14px);
+    /* Scroll elevation, pure CSS. `animation-timeline: scroll()` is driven by
+       the document scroll position in compositor time — no scroll listener, no
+       React state, no header re-render on every scroll event. Browsers without
+       scroll-driven animations simply render the resting state (no shadow),
+       which is the correct static appearance. */
+    box-shadow: 0 0 0 0 transparent;
+  }
+  @supports (animation-timeline: scroll()) {
+    .glass-header {
+      animation: header-elevate linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 96px;
+    }
+  }
+
+  /* Modal surface */
+  .modal-panel {
+    background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(16px);
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-pop);
+  }
+
+  /* Entrance for cards added after first paint ("load more", search results).
+     The first page is deliberately NOT animated: those cards are the LCP
+     candidates and an opacity gate on them would delay the largest paint. */
+  .reveal-rise {
+    animation: fade-rise var(--duration-enter) var(--ease-out-expo) both;
+  }
+
+  /* TOC active marker. Rows wrap to different heights, so the marker is drawn
+     inside the active row instead of sliding between rows; a short fade reads
+     as a hand-off without any layout measurement. */
+  .toc-pill {
+    animation: toc-pill-in var(--duration-fast) var(--ease-out-expo) both;
+  }
+
+  /* Copyable field (email/rss rows) */
+  .copy-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
+    background-color: var(--surface-2);
+    padding: 0.5rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--foreground);
+    word-break: break-all;
+  }
+}
+
+/* Header elevation, bound to scroll position (see .glass-header). */
+@keyframes header-elevate {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow: 0 14px 34px -18px var(--shadow-tint);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Reading progress bar (pure CSS, scroll-driven where supported)
+ * ------------------------------------------------------------------------- */
+.reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 60;
+  background: var(--gradient-brand);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+@supports (animation-timeline: scroll()) {
+  .reading-progress {
+    animation: reading-progress-grow linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes reading-progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Theme toggle — circular View-Transition reveal.
+ *
+ * themeswitch.js sets --vt-x/--vt-y to the click point and wraps the swap in
+ * document.startViewTransition, adding .theme-vt for the duration.
+ *
+ * Two things make this smooth rather than stuttery:
+ *
+ * 1. `clip-path` is NOT composited — it re-rasterizes the whole viewport every
+ *    frame. Nothing can change that, but the cost is bounded by making the
+ *    reveal the ONLY animation running. Tailwind's transition-colors and
+ *    transition-all both include color, background-color and border-color —
+ *    exactly the properties the theme tokens flip — so without the rule below,
+ *    every transition utility on the page crossfades its own colours over
+ *    150ms underneath the reveal. That is what reads as "too fast": the
+ *    per-element fades finish long before the reveal does.
+ *
+ * 2. The sticky glass navbar re-rasterizes its backdrop-filter on every frame.
+ *    Dropping the blur for 618ms is invisible (the header is nearly opaque)
+ *    and is the single largest win on mobile GPUs.
+ * ------------------------------------------------------------------------- */
+html.theme-vt *,
+html.theme-vt *::before,
+html.theme-vt *::after {
+  transition: none !important;
+}
+
+html.theme-vt .glass-header {
+  backdrop-filter: none;
+}
+
+html.theme-vt::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-vt::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-reveal 0.618s var(--ease-out-expo) both;
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(150% at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-vt::view-transition-new(root) {
+    animation: none;
+    clip-path: none;
+  }
+  /* The blanket `transition: none` above must not outlive this media query:
+     a reader who has asked for reduced motion still gets the site's ordinary
+     hover transitions. */
+  html.theme-vt *,
+  html.theme-vt *::before,
+  html.theme-vt *::after {
+    transition: revert !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Entrance choreography — CSS only, no JS gate, respects reduced motion.
+ * Content is ALWAYS visible by default; animations run immediately on paint.
+ * ------------------------------------------------------------------------- */
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The incoming half of a route change. Only ever applied to a
+   ::view-transition-new snapshot, never to live DOM -- a transform on a real
+   element would create a containing block and break `position: sticky`
+   descendants (the homepage's pinned search bar, the post sidebar). A snapshot
+   pseudo-element is not in the layout tree, so the 6px rise is free there. */
+@keyframes page-enter-snapshot {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* First paint only -- a first paint is not a Transition, so it gets no
+     view-transition snapshot and needs this animation to fade in. On
+     navigations the ::view-transition-new rule below takes over instead. */
+  .page-enter {
+    animation: page-fade var(--duration-enter) var(--ease-out-expo) both;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Route transitions — both halves of a navigation.
+ *
+ * RouteTransition (src/components/route-transition.js) wraps page content in a
+ * <ViewTransition exit="page-exit" enter="page-enter-fade">, so React names the
+ * outgoing snapshot `.page-exit` and the incoming one `.page-enter-fade`, and
+ * the browser animates each here.
+ *
+ * Both halves are driven by these rules rather than by the live DOM, and that is
+ * the point of the design. An enter animation applied to the live tree depends
+ * on React unmounting and remounting the element; React reuses a node of the
+ * same type in the same position, and a reused node does not restart its CSS
+ * animation, so some navigations got an exit with no matching entrance. A
+ * ::view-transition-new snapshot is created for every transition that produces
+ * new content, so this half always runs. `.page-enter` remains, but only as the
+ * first-paint fade, which has no transition and therefore no snapshot.
+ *
+ * The timings are deliberately unequal. 150 ms out and 260 ms in means the old
+ * page is already ~60% gone when the new one is halfway arrived, so no frame
+ * has two mid-opacity copies of the page stacked. Equal durations put both at
+ * ~50% at the midpoint, which reads as a wash rather than a handoff.
+ *
+ * `pointer-events: none` on the overlay matters because the snapshot sits on
+ * top of the live page for the duration and would otherwise swallow the first
+ * click a fast reader makes.
+ * ------------------------------------------------------------------------- */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-exit) {
+  animation: page-fade 150ms var(--ease-out-expo) reverse both;
+}
+::view-transition-new(.page-enter-fade) {
+  animation: page-enter-snapshot var(--duration-enter) var(--ease-out-expo) both;
+}
+/* The UA gives the document root its own 250 ms cross-fade on *every* view
+   transition. The navbar and footer sit outside the page snapshots and are not
+   meant to move — the whole point of the split is that the chrome is the stable
+   frame — so the root fade would dissolve them against the incoming page for no
+   gain. Cancel it. The theme toggle cancels its own root fade under
+   `html.theme-vt` (above), so it is excluded here rather than double-handled. */
+html:not(.theme-vt)::view-transition-old(root) {
+  animation: none;
+}
+
+@keyframes toc-pill-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Scroll-driven reveal for .scroll-actions (the floating comment / top
+ * buttons). v3 ran a `scroll` listener and a React state update per scroll
+ * event to toggle a class; this runs on the compositor with no JS at all, which
+ * also keeps the buttons out of the tab order while they are invisible.
+ *
+ * `visibility` is animated deliberately: opacity alone would leave two
+ * invisible-but-focusable buttons at the top of every article.
+ *
+ * The @supports block is the whole feature detection — a browser without
+ * animation-timeline keeps the base rule and shows the buttons permanently.
+ * That is the honest fallback: the control is never missing, only never hidden.
+ * ------------------------------------------------------------------------- */
+@supports (animation-timeline: scroll()) {
+  .scroll-actions {
+    animation: scroll-actions-in linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 120px;
+  }
+  @keyframes scroll-actions-in {
+    from {
+      opacity: 0;
+      translate: 0 0.5rem;
+      visibility: hidden;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      visibility: visible;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.page-exit),
+  ::view-transition-new(.page-enter-fade) {
+    animation: none;
+  }
+  .reveal-rise,
+  .toc-pill {
+    animation: none;
+  }
+  /* Chips keep the ring and the accent label, but stop spinning and twinkling;
+     the registered --chip-ang stays at its initial 90deg, so the rim is static. */
+  .chip::before,
+  .chip::after {
+    animation: none;
+  }
+  /* No scrolled reveal either: show the buttons from the start rather than
+     fading them in as the page moves. */
+  .scroll-actions {
+    animation: none;
+    opacity: 1;
+    translate: none;
+    visibility: visible;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Prose rhythm — less academic, more readable. CJK-friendly.
+ *
+ * THE --tw-prose-* FAMILY IS MAPPED IN FULL, AND THAT IS A BUG FIX, NOT TIDYING.
+ * @tailwindcss/typography defaults every one of these to a light-mode grey
+ * (--tw-prose-headings is colors.gray.900 = #111827) and only swaps them for
+ * its own dark palette under .prose-invert. This site drives dark mode with a
+ * class on <html>, never with .prose-invert, so before this block every heading
+ * in dark mode was #111827 on a #14161d background -- about 1.1:1, i.e. the
+ * H1/H2 the reader reported as invisible. Pointing all of them at tokens makes
+ * the mapping follow the theme automatically.
+ * ------------------------------------------------------------------------- */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-lead: var(--muted);
+  --tw-prose-links: var(--accent);
+  --tw-prose-bold: var(--foreground);
+  /* List markers are text-sized; --secondary (4.23) misses AA, --secondary-strong
+     is the same hue at 5.01 on --background. */
+  --tw-prose-counters: var(--secondary-strong);
+  --tw-prose-bullets: var(--border-strong);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--accent);
+  --tw-prose-captions: var(--faint);
+  --tw-prose-kbd: var(--foreground);
+  /* Inline code is body text and has to clear AA: the pastel secondary is
+     4.23:1 at 15px, so text uses the strong ink while the tint stays pastel. */
+  --tw-prose-code: var(--secondary-strong);
+  --tw-prose-pre-code: var(--foreground);
+  --tw-prose-pre-bg: var(--surface-2);
+  --tw-prose-th-borders: var(--border-strong);
+  --tw-prose-td-borders: var(--border);
+  --tw-prose-invert-body: var(--foreground);
+  --tw-prose-invert-headings: var(--foreground);
+  --tw-prose-invert-lead: var(--muted);
+  --tw-prose-invert-links: var(--accent);
+  --tw-prose-invert-bold: var(--foreground);
+  --tw-prose-invert-counters: var(--secondary);
+  --tw-prose-invert-bullets: var(--border-strong);
+  --tw-prose-invert-hr: var(--border);
+  --tw-prose-invert-quotes: var(--foreground);
+  --tw-prose-invert-quote-borders: var(--accent);
+  --tw-prose-invert-captions: var(--faint);
+  /* Same rule as the light block: inline code is body text, so dark mode also
+     takes the strong (lighter) ink rather than the base pink. The two blocks
+     disagreeing was the one place the dark palette was not the same system. */
+  --tw-prose-invert-code: var(--secondary-strong);
+  --tw-prose-invert-pre-code: var(--foreground);
+  --tw-prose-invert-pre-bg: var(--surface-2);
+  --tw-prose-invert-th-borders: var(--border-strong);
+  --tw-prose-invert-td-borders: var(--border);
+  max-width: 72ch;
+  line-height: 1.9;
+  font-size: 1.0625rem;
+}
+/* Wider measure on desktop where the reading column has room. */
+@media (min-width: 1024px) {
+  .prose {
+    max-width: 76ch;
+  }
+}
+/* Table cells inherit `word-break: break-word` from <html> (base layer), which
+   is a legacy alias for `overflow-wrap: anywhere` -- and "anywhere" IS counted
+   when the browser computes min-content. The typography plugin sizes tables with
+   `width: 100%; table-layout: auto`, so every cell's min-content collapsed to a
+   single glyph and the auto layout algorithm was free to starve a short column:
+   on the 4-column tool comparison in
+   /blog/2026-how-do-i-use-deepseek-harness the first column measured 41.4px and
+   "Codex" broke mid-word into "Cod / ex". Restoring word-level breaking puts
+   min-content back at "longest word" -- the same column now measures 61.7px and
+   "Claude Code" wraps at the space (2 lines) instead of inside words (4 lines).
+   `overflow-wrap: break-word` is the load-bearing choice: unlike `anywhere` it
+   is NOT consulted for min-content, yet still breaks a genuinely unbreakable
+   string (a bare URL) when it does not fit. */
+.prose :where(th, td):not(.not-prose *) {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+/* Section headings carry a pastel marker instead of only whitespace: on a long
+   CJK article the reader needs to find section boundaries while scrolling, and
+   a rule alone disappears into the text block. */
+.prose :where(h2):not(.not-prose *):not(:where(h1 + h2)) {
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding-top: 2.25rem;
+  margin-top: 3.25rem;
+}
+.prose :where(h2):not(.not-prose *)::before {
+  content: "";
+  display: block;
+  width: 2.25rem;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--gradient-brand);
+  margin-bottom: 0.875rem;
+}
+.prose :where(h3):not(.not-prose *)::before {
+  content: "";
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  margin-right: 0.5rem;
+  vertical-align: 0.12em;
+}
+.prose :where(blockquote):not(.not-prose *) {
+  font-style: normal;
+  border-left: 3px solid var(--accent);
+  /* Three-stop tint instead of the flat accent-soft: a long CJK article stacks
+     quotes and code blocks, and a flat tint makes them all read as the same
+     grey block. */
+  background-image: linear-gradient(
+    115deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--sky) 14%, transparent) 52%,
+    var(--secondary-soft)
+  );
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  padding: 0.75rem 1.125rem;
+}
+/* Separators carry the brand ramp so they read as part of the system rather
+   than as a leftover browser rule. */
+.prose :where(hr):not(.not-prose *) {
+  height: 1px;
+  border: 0;
+  background-image: var(--gradient-brand);
+  opacity: 0.7;
+}
+/* Body links are body text (18px regular is not "large" per WCAG), so they
+   read the strong ink and only the underline stays pastel; the lighter
+   --accent is for chrome (eyebrows, pills, card titles) where a miss costs
+   nothing. Hover deliberately goes *lighter*, matching the rest of the site:
+   hover lights things up, it does not darken them. */
+.prose :where(a):not(.not-prose *) {
+  color: var(--accent-strong);
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+  transition: color var(--duration-fast) ease, text-decoration-color var(--duration-fast) ease;
+}
+.prose :where(a):not(.not-prose *):hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+.prose :where(code):not(pre code):not(.not-prose *) {
+  color: var(--secondary-strong);
+  background-color: var(--secondary-soft);
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  font-weight: 500;
+}
+.prose :where(pre) {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+}
+.prose :where(.video-embed):not(.not-prose *) {
+  aspect-ratio: 16 / 9;
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+.prose :where(.video-embed iframe):not(.not-prose *) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+figcaption {
+  text-align: center;
+}
+
+/* Native MathML (rehype-katex output: "mathml"). Switching to it removed
+   katex.min.css, whose 20 @font-face rules were the last webfont requests on the
+   site. The <span class="katex"> wrapper survives around the <math>; it needs
+   no font declaration of its own. Two layout fixes remain necessary because
+   native MathML does neither:
+   - a long display formula is one intrinsic-width box, and browsers do not wrap
+     it, so it used to push the whole page sideways on mobile;
+   - inline math sits on the text baseline and needs no extra spacing. */
+.prose .katex {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  white-space: normal;
+}
+.prose .katex math {
+  font-size: 1.06em;
+  color: var(--foreground);
+}
+.prose .katex math[display="block"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+  scrollbar-width: thin;
+}
+
+/* Inline formulas can be wider than a 320px reading column too. Without an
+   overflow container the <math> box escapes the article and grows the page's
+   horizontal scroll width (measured 344px at a 320px viewport on
+   /blog/first_job_first_exit_stop_the_bleeding). Scrolling stays on the inline
+   MathML box, so formulas that fit keep their exact baseline layout. */
+.prose .katex math:not([display="block"]) {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: baseline;
+}
+
+/* Shiki dual theme — colors come from CSS vars (defaultColor: false) */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-font-style);
+  font-weight: var(--shiki-font-weight);
+  text-decoration: var(--shiki-text-decoration);
+}
+html.dark .shiki,
+html.dark .shiki span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+/* One surface for article code and the Agent modal. The Shiki bg vars are
+   intentionally not painted: every Shiki span is transparent and this shared
+   surface sits behind both the prose <pre> and the modal wrapper. */
+.code-surface {
+  background-color: var(--surface);
+}
+
+.prose pre.code-surface {
+  background-color: var(--surface);
+}
+
+.agent-code-block.code-surface {
+  background-color: var(--surface);
+}
+
+/* Shiki snippets in the Agent-entry modal. The background comes from the
+   shared .code-surface rule above; this block owns the compact chrome. */
+.agent-code-block {
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  padding: 0.75rem;
+}
+
+.agent-code-block .shiki {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.25rem;
+}
+
+.agent-code-block .shiki code {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+ * Image lightbox.
+ *
+ * The scrim is deliberately theme-independent — a photo reads against a dark
+ * surface, and a light scrim would fight the image — but the chrome is the same
+ * glass language as the navbar and the modals: blurred translucent surface,
+ * hairline border, brand pastel on hover.
+ *
+ * Open and close are a centre zoom in lightbox-viewer.js: the bitmap grows from
+ * scale(0.97) as the scrim fades in, and closing shrinks it to scale(0.96) while
+ * it fades out and the chrome dissolves under it (reduced motion skips both).
+ * The authored original crossfades over the generated thumbnail once decoded.
+ * Paging is a pure horizontal slide of a two-cell track — no opacity crossfade,
+ * because two stacked semi-transparent bitmaps read as a flash.
+ * ------------------------------------------------------------------------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  color: #eef0f7;
+  touch-action: none;
+  isolation: isolate;
+}
+
+/* The scrim is a real layer, not the root's background: closing fades it out
+   while the bitmap is still shrinking, and an opacity animation on the root
+   would fade that zoom with it. */
+.lightbox-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(18 20 27 / 0.82);
+  backdrop-filter: blur(14px) saturate(115%);
+  animation: lightbox-scrim-in var(--duration-base) var(--ease-out-expo) both;
+}
+@keyframes lightbox-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+.lightbox[data-closing="true"] .lightbox-scrim {
+  animation: lightbox-scrim-out 220ms ease both;
+}
+@keyframes lightbox-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.lightbox-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overscroll-behavior: contain;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Paging is a pure horizontal slide: one track, two stage-sized cells, a single
+   translate animation, and no opacity change anywhere. The old version
+   crossfaded two layers (two semi-transparent bitmaps stacked for ~180 ms),
+   which read as a flash and doubled the image whenever the aspect ratios
+   differed. When the animation ends React drops the outgoing cell and the track
+   returns to its one-cell width with no visual jump. */
+.lightbox-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 100%;
+}
+.lightbox-track[data-anim="next"] {
+  width: 200%;
+  animation: lightbox-track-next 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lightbox-track[data-anim="prev"] {
+  width: 200%;
+  animation: lightbox-track-prev 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lightbox-cell {
+  position: relative;
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.lightbox-track[data-anim] .lightbox-cell {
+  flex-basis: 50%;
+}
+@keyframes lightbox-track-next {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes lightbox-track-prev {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* The figure fills the stage so the bitmap's percentage max-width/max-height
+ * resolve against the real available box. Before this, the figure was sized by
+ * its content and `max-height: 100%` on the img resolved against an auto
+ * height — a 4096 px-tall photo overflowed the stage, covered the toolbar and
+ * rendered already "zoomed". */
+.lightbox-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  will-change: transform;
+  transition: transform var(--duration-fast) var(--ease-out-expo);
+}
+.lightbox-figure img {
+  display: block;
+  width: auto;
+  height: auto;
+  /* Preflight caps replaced elements at 100% of the stage, which would make a
+     phone-sized lightbox scale the bitmap twice (cap to the cell, then the
+     fit transform). The fit transform is the only size authority here. */
+  max-width: none;
+  max-height: none;
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 0 0 1px rgb(238 240 247 / 0.12),
+    0 30px 80px -20px rgb(0 0 0 / 0.7);
+  user-select: none;
+  -webkit-user-drag: none;
+  opacity: 0;
+  transition: opacity var(--duration-base) ease;
+}
+.lightbox-figure img[data-loaded],
+.lightbox-figure[data-opening] img {
+  opacity: 1;
+  transition: none;
+}
+/* The outgoing cell is a static copy: it must be painted even though its
+   <img> never receives a load callback, and its chrome-level shadow would
+   double up during the slide. */
+.lightbox-cell[aria-hidden="true"] .lightbox-figure img {
+  opacity: 1;
+  transition: none;
+  box-shadow: none;
+}
+
+/* Two-layer bitmap: the base is the largest generated thumbnail and the
+   authored original crossfades over it once decoded. The wrapper owns the
+   frame/shadow so the two images never double it. */
+.lightbox-media {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 0 0 1px rgb(238 240 247 / 0.12),
+    0 30px 80px -20px rgb(0 0 0 / 0.7);
+}
+.lightbox-media img {
+  grid-area: 1 / 1;
+  box-shadow: none;
+  transition: opacity 320ms var(--ease-out-expo);
+}
+.lightbox-media .lightbox-img--base {
+  opacity: 0;
+}
+.lightbox-media .lightbox-img--base[data-loaded],
+.lightbox-figure[data-opening] .lightbox-img--base {
+  opacity: 1;
+  transition: none;
+}
+/* Override the old generic [data-opening] img rule: the sharper layer must wait
+   for its own load event, not appear with the base during the opening zoom. */
+.lightbox-figure[data-opening] .lightbox-img--hires {
+  opacity: 0;
+}
+.lightbox-media .lightbox-img--hires {
+  z-index: 1;
+  opacity: 0;
+}
+.lightbox-media .lightbox-img--hires[data-loaded] {
+  opacity: 1;
+}
+
+/* The older generic [data-loaded] rule removes the opacity transition; put it
+   back for the sharp layer so thumbnail -> original is a real crossfade. */
+.lightbox-figure .lightbox-img--hires[data-loaded] {
+  transition: opacity 320ms var(--ease-out-expo);
+}
+
+/* Closing: the chrome fades out while the bitmap shrinks and fades, so the zoom
+   is the primary motion and the overlay dissolves under it. */
+.lightbox[data-closing="true"] .lightbox-close,
+.lightbox[data-closing="true"] .lightbox-nav,
+.lightbox[data-closing="true"] .lightbox-bar,
+.lightbox[data-closing="true"] .lightbox-caption {
+  animation: lightbox-chrome-out 160ms ease both;
+  pointer-events: none;
+}
+.lightbox[data-closing="true"] .lightbox-figure {
+  transition: none;
+}
+@keyframes lightbox-chrome-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Chrome: one glass recipe for every button in the overlay. */
+.lightbox-close,
+.lightbox-nav,
+.lightbox-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(238 240 247 / 0.14);
+  border-radius: var(--radius-pill);
+  background: rgb(27 30 40 / 0.62);
+  color: #eef0f7;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out-expo);
+  cursor: pointer;
+}
+.lightbox-close:hover,
+.lightbox-nav:hover,
+.lightbox-tool:hover {
+  background: rgb(44 49 64 / 0.82);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.lightbox-tool:active,
+.lightbox-nav:active,
+.lightbox-close:active {
+  transform: scale(0.94);
+}
+.lightbox-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 2.75rem;
+  height: 2.75rem;
+  translate: 0 -50%;
+}
+.lightbox-nav--prev {
+  left: 0.5rem;
+}
+.lightbox-nav--next {
+  right: 0.5rem;
+}
+
+.lightbox-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lightbox-tool {
+  width: 2.25rem;
+  height: 2.25rem;
+  text-decoration: none;
+}
+.lightbox-counter {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: rgb(238 240 247 / 0.68);
+  padding-inline: 0.25rem;
+}
+
+/* Sits between the image and the toolbar, so a caption never hides the
+ * controls (and the toolbar never hides the caption). */
+.lightbox-caption {
+  flex: none;
+  max-width: 48rem;
+  margin: 0;
+  padding-inline: 0.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: rgb(238 240 247 / 0.78);
+  animation: lightbox-caption-in 160ms var(--ease-out-expo) both;
+}
+@keyframes lightbox-caption-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .lightbox-nav {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .lightbox-nav--prev {
+    left: -0.25rem;
+  }
+  .lightbox-nav--next {
+    right: -0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-scrim,
+  .lightbox-track,
+  .lightbox-caption,
+  .lightbox[data-closing="true"] .lightbox-close,
+  .lightbox[data-closing="true"] .lightbox-nav,
+  .lightbox[data-closing="true"] .lightbox-bar,
+  .lightbox[data-closing="true"] .lightbox-caption {
+    animation: none;
+  }
+  .lightbox-figure {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Site-wide search dialog (src/components/search-dialog.js)
+ *
+ * A command palette over the glass surface used by the modals: same blur, same
+ * hairline border, plus the 2px brand topline and the stardust highlight wash.
+ * The scrim is light in light mode (the page stays paper-coloured) and dark in
+ * dark mode, so the panel never floats on a colour it was not designed for.
+ * ------------------------------------------------------------------------- */
+.search-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--background) 66%, transparent);
+  backdrop-filter: blur(6px) saturate(110%);
+}
+.dark .search-dialog-backdrop {
+  background: rgb(10 11 15 / 0.62);
+}
+
+/* The viewport does not eat clicks: outside-click closes through the backdrop. */
+.search-dialog-viewport {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Clear the sticky glass header even on short viewports: 12vh alone is
+     less than the navbar at 600px tall (72px vs 64px) and was 46.7px vs 56px
+     on a 667px phone, which let the panel slide under the nav. */
+  padding: max(12vh, calc(var(--nav-height) + 2rem)) 1rem 1rem;
+  pointer-events: none;
+}
+
+.search-dialog-panel {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: min(72vh, 640px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(18px) saturate(120%);
+  box-shadow:
+    var(--shadow-pop),
+    0 44px 100px -42px rgb(20 22 30 / 0.55);
+}
+
+.search-dialog-topline {
+  flex: none;
+  height: 2px;
+  background: var(--gradient-brand);
+}
+
+.search-dialog-input {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.7rem;
+  height: 3.5rem;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.search-dialog-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.search-dialog-input input::placeholder {
+  color: var(--faint);
+}
+.search-dialog-input input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-dialog kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.15rem;
+  padding-inline: 0.3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.3rem;
+  background: var(--surface-2);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1;
+}
+
+/* 2px progress line: the only "busy" chrome. Old results stay visible, dimmed,
+   so a keystroke does not flash the panel empty. */
+.search-dialog-progress {
+  flex: none;
+  height: 2px;
+  background: var(--gradient-brand);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+.search-dialog-progress[data-active] {
+  opacity: 1;
+  animation: search-dialog-progress 1.1s var(--ease-out-expo) infinite;
+}
+@keyframes search-dialog-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  55% {
+    transform: scaleX(0.72);
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.2;
+  }
+}
+
+.search-dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  transition: opacity var(--duration-fast) ease;
+}
+.search-dialog-body[data-loading] {
+  opacity: 0.55;
+}
+
+.search-dialog-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem 0.25rem;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--muted);
+}
+.search-dialog-group em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--faint);
+}
+
+.search-result {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    "dot title meta"
+    "dot snippet meta";
+  column-gap: 0.7rem;
+  row-gap: 0.15rem;
+  align-items: start;
+  padding: 0.65rem 0.7rem;
+  border-radius: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+}
+.search-result[data-active] {
+  background: color-mix(in srgb, var(--accent-pastel) 18%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.search-result-dot {
+  grid-area: dot;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-top: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.search-result[data-kind="page"] .search-result-dot {
+  background: var(--secondary);
+}
+.search-result[data-kind="tag"] .search-result-dot {
+  background: var(--sky);
+}
+.search-result-title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--foreground);
+}
+.search-result-snippet {
+  grid-area: snippet;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.search-result-snippet mark {
+  padding-inline: 1px;
+  border-radius: 2px;
+  /* 46% pastel under --accent-strong measured 4.40 (AA is 4.5); 34% keeps the
+     same ink and hue while the highlight clears it at 4.64. */
+  background: color-mix(in srgb, var(--accent-pastel) 34%, transparent);
+  color: var(--accent-strong);
+}
+.search-result-meta {
+  grid-area: meta;
+  margin-top: 0.15rem;
+  font-size: 0.68rem;
+  color: var(--faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.search-result-score {
+  color: var(--secondary);
+}
+
+.search-dialog-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.8rem;
+  height: 2.4rem;
+  padding-inline: 0.9rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+.search-dialog-key {
+  align-items: center;
+  gap: 0.25rem;
+}
+.search-dialog-sort {
+  margin-left: auto;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.search-dialog-sort:hover {
+  color: var(--foreground);
+  border-color: var(--border-strong);
+}
+.search-dialog-count {
+  margin-left: 0;
+}
+
+.search-dialog-hint,
+.search-dialog-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.search-dialog-empty b {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.search-dialog-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.search-dialog-retry:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search-skeleton {
+  padding: 0.5rem;
+}
+.search-skeleton-row {
+  padding: 0.7rem 0.6rem;
+}
+
+@media (max-width: 640px) {
+  .search-dialog-viewport {
+    padding: calc(var(--nav-height) + 0.75rem) 0.75rem 0.75rem;
+  }
+  .search-dialog-panel {
+    max-height: min(
+      72dvh,
+      calc(100dvh - var(--nav-height) - 1.5rem)
+    );
+  }
+  .search-result {
+    /* S2: title and snippet both use the full width; the date moves below
+       them instead of stealing a column. It still fits on one line. */
+    grid-template-columns: 0.5rem minmax(0, 1fr);
+    grid-template-areas:
+      "dot title"
+      "dot snippet"
+      "dot meta";
+    column-gap: 0.55rem;
+    row-gap: 0.2rem;
+    padding: 0.7rem 0.6rem;
+  }
+  .search-result-snippet {
+    -webkit-line-clamp: 2;
+  }
+  .search-result-meta {
+    margin-top: 0.15rem;
+    font-size: 0.65rem;
+    white-space: nowrap;
+  }
+  .search-dialog-foot {
+    gap: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-dialog-progress {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Loading states (route skeletons, image placeholders, tag refresh)
+ *
+ * One tone/sweep for every placeholder. Text bars are sized from the real
+ * element (1lh line pitch, 1.15cap bar) so a skeleton sits where the text will
+ * land; block/card placeholders reuse the card surface and shadow tokens.
+ * Containers are aria-hidden; the visible status line is a separate role=status
+ * in the component that owns the pending state.
+ * ------------------------------------------------------------------------- */
+.nav-skeleton {
+  position: fixed;
+  top: var(--nav-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 45; /* above page content and floating actions, below modals (50) */
+  overflow: hidden;
+  background-color: var(--background);
+  pointer-events: none;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
+}
+.nav-skeleton-inner {
+  padding-top: clamp(1rem, 3vh, 2rem);
+  padding-bottom: 2rem;
+}
+.skel-text {
+  --skel-lines: 1;
+  --skel-w1: 100%;
+  --skel-w2: 92%;
+  --skel-w3: 64%;
+  --skel-w4: 48%;
+  --skel-w5: 40%;
+  --skel-bar-height: 1.15cap;
+  display: block;
+  overflow: hidden;
+  min-block-size: calc(var(--skel-lines) * 1lh);
+  border-radius: 3px;
+  color: transparent;
+  background-color: transparent;
+  background-image:
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone));
+  background-repeat: no-repeat;
+  background-size:
+    var(--skel-w1) var(--skel-bar-height),
+    var(--skel-w2) var(--skel-bar-height),
+    var(--skel-w3) var(--skel-bar-height),
+    var(--skel-w4) var(--skel-bar-height),
+    var(--skel-w5) var(--skel-bar-height);
+  background-position:
+    0 0.3lh,
+    0 calc(1lh + 0.3lh),
+    0 calc(2lh + 0.3lh),
+    0 calc(3lh + 0.3lh),
+    0 calc(4lh + 0.3lh);
+  animation: skel-text-sweep var(--loading-sweep) linear infinite;
+}
+@keyframes skel-text-sweep {
+  from {
+    background-position:
+      0 0.3lh,
+      0 calc(1lh + 0.3lh),
+      0 calc(2lh + 0.3lh),
+      0 calc(3lh + 0.3lh),
+      0 calc(4lh + 0.3lh);
+  }
+  to {
+    background-position:
+      -220% 0.3lh,
+      -220% calc(1lh + 0.3lh),
+      -220% calc(2lh + 0.3lh),
+      -220% calc(3lh + 0.3lh),
+      -220% calc(4lh + 0.3lh);
+  }
+}
+.skel-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background-color: var(--skeleton-tone);
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
+}
+.skel-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-highlight), transparent);
+  animation: skel-block-sweep var(--loading-sweep) linear infinite;
+}
+@keyframes skel-block-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+.skel-card {
+  --skel-lines: 1;
+}
+.skel-media {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.skel-quote {
+  padding: 1.15rem 1.35rem;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: color-mix(in oklab, var(--accent-soft) 42%, var(--surface));
+  box-shadow: var(--shadow-card);
+}
+.skel-code {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+.skel-list {
+  display: grid;
+  gap: 0.6rem;
+}
+.skel-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.skel-list-row > .skel-text {
+  flex: 1;
+}
+.skel-list-dot {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--skeleton-tone);
+}
+.skel-table {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.skel-table-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.7fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+.skel-table-head {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.skel-avatar {
+  flex: none;
+  border-radius: 999px;
+  background: var(--skeleton-tone);
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both,
+    skel-block-sweep var(--loading-sweep) linear infinite;
+  overflow: hidden;
+}
+.img-skeleton {
+  background-color: var(--skeleton-tone);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-highlight), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  animation:
+    loading-fade var(--loading-delay) var(--ease-out-expo) both,
+    img-skeleton-sweep var(--loading-sweep) linear infinite;
+}
+.img-skeleton[data-img-ready="true"] {
+  background-color: transparent;
+  background-image: none;
+  animation: none;
+}
+@keyframes img-skeleton-sweep {
+  from { background-position: -70% 0; }
+  to { background-position: 170% 0; }
+}
+@keyframes loading-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (forced-colors: active) {
+  .skel-text,
+  .skel-block,
+  .skel-media,
+  .skel-avatar,
+  .img-skeleton {
+    forced-color-adjust: none;
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+    animation: none;
+  }
+  .skel-block::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-skeleton,
+  .skel-text,
+  .skel-block,
+  .skel-block::after,
+  .skel-media,
+  .skel-avatar,
+  .img-skeleton {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Horizontally scrollable tables (src/components/rehype-table-wrap.js)
+ *
+ * GFM tables get `width: 100%; table-layout: auto` from the typography plugin,
+ * so a five-column table with long CJK cells has a min-content width far wider
+ * than a 320px viewport. Nothing between the table and <html> scrolled, so the
+ * whole page grew a horizontal scrollbar. The build-time rehype plugin wraps
+ * every table in this div: the overflow stays on the wrapper and the page keeps
+ * document.scrollWidth === innerWidth at every phone width. The wrapper is
+ * focusable so keyboard users can scroll it, hence the visible focus ring.
+ * ------------------------------------------------------------------------- */
+.prose .table-scroll {
+  max-width: 100%;
+  /* The table's own 2em block margins move to the wrapper: an overflow box is a
+     BFC, so a margin inside it can no longer collapse with the neighbouring
+     paragraphs and would double the gap above and below every table. On the
+     wrapper they collapse exactly as the table's did before. */
+  margin-block: 2rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+.prose .table-scroll > table {
+  margin-block: 0;
+}
+.prose .table-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* An empty Mermaid placeholder has zero height, which some
+   IntersectionObserver implementations never report as intersecting. One pixel
+   keeps the lazy-render trigger reliable without reserving visible space; the
+   rule stops matching as soon as the SVG (or the error fallback text) is
+   written in. */
+.mermaid-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: min(70vh, 640px);
+  border-radius: var(--radius-card);
+}
+.mermaid-frame > .mermaid {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.mermaid-frame > .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+.mermaid-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tag partial-refresh skeleton (src/components/tag-header.js,
+ * src/components/tag-content-skeleton.js)
+ *
+ * The /tags layout is persistent, so a tag -> tag navigation only replaces the
+ * title and the card column. These blocks are painted in-flow (the header one
+ * is absolutely positioned inside the header) or absolutely inside the content
+ * column, never as a fixed viewport overlay, so they cannot cover the sidebar,
+ * navbar or footer. They are client-only: the pending provider is false during
+ * SSR, so the static HTML carries no skeleton marker.
+ * ------------------------------------------------------------------------- */
+.tag-header-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding-top: 3rem; /* matches the header's pt-12 */
+  background-color: var(--background);
+  pointer-events: none;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
+}
+.tag-content-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 20; /* above the cards' z-10 chips, below modals (50) */
+  overflow: hidden;
+  background-color: var(--background);
+  pointer-events: none;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
+}
+.tag-content-skeleton-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .tag-content-skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag-header-skeleton,
+  .tag-content-skeleton {
+    animation: none;
+  }
+}
